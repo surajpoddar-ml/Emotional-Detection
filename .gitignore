@@ -8,7 +8,7 @@ venv/
 env/
 
 # Raw and processed FER-2013 dataset files (downloaded via src.data.download)
-data/
+/data/
 
 # OS & editor files
 .DS_Store
