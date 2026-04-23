@@ -4,9 +4,10 @@ from typing import Dict
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 
-from src.config import REPORTS_DIR
+from src.config import IMAGE_SIZE, REPORTS_DIR
 from src.data.download import load_fer2013_splits
 from src.data.labels import EMOTION_LABELS, EMOTION_NAMES
 
@@ -51,6 +52,36 @@ def plot_class_distribution(
     return output_path
 
 
+def plot_sample_faces(
+    train_df: pd.DataFrame,
+    samples_per_class: int = 3,
+    output_path: Path = REPORTS_DIR / "sample_faces.png",
+) -> Path:
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    num_classes = len(EMOTION_LABELS)
+    fig, axes = plt.subplots(
+        num_classes, samples_per_class, figsize=(samples_per_class * 2.1, num_classes * 1.9)
+    )
+
+    for label_id in range(num_classes):
+        subset = train_df[train_df["emotion"] == label_id].head(samples_per_class)
+        for col_idx, (_, row) in enumerate(subset.iterrows()):
+            ax = axes[label_id, col_idx]
+            img = np.fromstring(row["pixels"], dtype=np.uint8, sep=" ").reshape(
+                IMAGE_SIZE, IMAGE_SIZE
+            )
+            ax.imshow(img, cmap="gray")
+            ax.axis("off")
+            if col_idx == 0:
+                ax.set_title(EMOTION_LABELS[label_id], fontsize=10, loc="left", pad=4)
+
+    fig.suptitle("Sample FER-2013 Images Across Seven Emotions", fontsize=13, y=0.995)
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=150)
+    plt.close(fig)
+    return output_path
+
+
 def run_exploration() -> pd.DataFrame:
     splits = load_fer2013_splits()
     summary_df = compute_class_distribution(splits)
@@ -62,6 +93,8 @@ def run_exploration() -> pd.DataFrame:
     print("\nTotal samples:", int(summary_df["count"].sum()))
     chart_path = plot_class_distribution(summary_df)
     print(f"Saved class distribution chart to {chart_path}")
+    sample_path = plot_sample_faces(splits["train"])
+    print(f"Saved sample faces grid to {sample_path}")
     return summary_df
 
 
