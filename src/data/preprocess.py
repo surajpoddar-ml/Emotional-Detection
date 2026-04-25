@@ -1,4 +1,5 @@
 from typing import Tuple
+import cv2
 import numpy as np
 import pandas as pd
 
@@ -21,3 +22,17 @@ def dataframe_to_arrays(
     )
     labels = df["emotion"].to_numpy(dtype=np.int64).copy()
     return images, labels
+
+
+def normalize_images(images: np.ndarray) -> np.ndarray:
+    return np.ascontiguousarray(images, dtype=np.float32) / 255.0
+
+
+def prepare_face_array(face_image: np.ndarray, image_size: int = IMAGE_SIZE) -> np.ndarray:
+    if face_image.ndim == 3:
+        gray = cv2.cvtColor(face_image, cv2.COLOR_BGR2GRAY)
+    else:
+        gray = face_image
+    resized = cv2.resize(gray, (image_size, image_size), interpolation=cv2.INTER_AREA)
+    normalized = normalize_images(resized)
+    return normalized[np.newaxis, :, :]
