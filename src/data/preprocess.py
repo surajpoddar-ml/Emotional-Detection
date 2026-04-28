@@ -1,4 +1,4 @@
-from typing import Tuple
+from typing import Optional, Tuple
 import cv2
 import numpy as np
 import pandas as pd
@@ -36,3 +36,26 @@ def prepare_face_array(face_image: np.ndarray, image_size: int = IMAGE_SIZE) -> 
     resized = cv2.resize(gray, (image_size, image_size), interpolation=cv2.INTER_AREA)
     normalized = normalize_images(resized)
     return normalized[np.newaxis, :, :]
+
+
+def augment_face_image(
+    image: np.ndarray, rng: Optional[np.random.Generator] = None
+) -> np.ndarray:
+    generator = rng if rng is not None else np.random.default_rng()
+    aug = image.copy()
+
+    if generator.random() < 0.5:
+        aug = np.fliplr(aug).copy()
+
+    h, w = aug.shape
+    pad = int(generator.integers(0, 5))
+    if pad > 0:
+        top = int(generator.integers(0, pad + 1))
+        left = int(generator.integers(0, pad + 1))
+        crop = aug[top : h - (pad - top), left : w - (pad - left)]
+        aug = cv2.resize(crop, (w, h), interpolation=cv2.INTER_LINEAR)
+
+    alpha = float(generator.uniform(0.9, 1.1))
+    beta = float(generator.uniform(-0.08, 0.08))
+    aug = np.clip(aug * alpha + beta, 0.0, 1.0).astype(np.float32)
+    return aug
