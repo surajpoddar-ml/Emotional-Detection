@@ -1,7 +1,8 @@
+from typing import Dict, Tuple
 import torch
 import torch.nn as nn
 
-from src.config import NUM_CLASSES
+from src.config import IMAGE_SIZE, NUM_CLASSES
 
 
 def _conv_block(in_channels: int, out_channels: int) -> nn.Sequential:
@@ -45,3 +46,30 @@ class EmotionCNN(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = self.features(x)
         return self.classifier(x)
+
+
+def count_parameters(model: nn.Module) -> int:
+    return sum(param.numel() for param in model.parameters() if param.requires_grad)
+
+
+def summarize_model(
+    model: nn.Module, input_shape: Tuple[int, int, int, int] = (1, 1, IMAGE_SIZE, IMAGE_SIZE)
+) -> Dict[str, object]:
+    model.eval()
+    with torch.no_grad():
+        sample = torch.zeros(input_shape)
+        output = model(sample)
+    return {
+        "model_name": model.__class__.__name__,
+        "trainable_params": count_parameters(model),
+        "input_shape": input_shape,
+        "output_shape": tuple(output.shape),
+    }
+
+
+if __name__ == "__main__":
+    net = EmotionCNN()
+    info = summarize_model(net)
+    print(f"Model: {info['model_name']}")
+    print(f"Trainable parameters: {info['trainable_params']:,}")
+    print(f"Input shape: {info['input_shape']} -> Output shape: {info['output_shape']}")
