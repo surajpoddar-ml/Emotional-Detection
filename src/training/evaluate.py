@@ -10,6 +10,7 @@ from src.data.dataset import FER2013Dataset
 from src.data.download import load_fer2013_splits
 from src.data.labels import EMOTION_NAMES
 from src.model.checkpoint import load_checkpoint
+from src.utils.visualization import generate_all_report_plots
 
 
 def collect_predictions(
@@ -98,6 +99,7 @@ def evaluate_model(
             f"  {emotion:<9s} P={stats['precision']:.3f} R={stats['recall']:.3f} "
             f"F1={stats['f1']:.3f} (n={stats['support']})"
         )
+    generate_all_report_plots(metrics_path=metrics_path)
     return metrics
 
 
