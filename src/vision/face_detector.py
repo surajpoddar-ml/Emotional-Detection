@@ -3,6 +3,8 @@ from typing import List, Optional, Tuple
 import cv2
 import numpy as np
 
+from src.config import IMAGE_SIZE
+
 FaceBox = Tuple[int, int, int, int]
 
 
@@ -43,3 +45,34 @@ class FaceDetector:
         boxes = [(int(x), int(y), int(w), int(h)) for (x, y, w, h) in detections]
         boxes.sort(key=lambda b: b[2] * b[3], reverse=True)
         return boxes
+
+    @staticmethod
+    def crop_face(
+        image: np.ndarray,
+        box: FaceBox,
+        margin: float = 0.08,
+        target_size: int = IMAGE_SIZE,
+    ) -> np.ndarray:
+        img_h, img_w = image.shape[:2]
+        x, y, w, h = box
+        pad_x = int(w * margin)
+        pad_y = int(h * margin)
+
+        x1 = max(0, x - pad_x)
+        y1 = max(0, y - pad_y)
+        x2 = min(img_w, x + w + pad_x)
+        y2 = min(img_h, y + h + pad_y)
+
+        crop = image[y1:y2, x1:x2]
+        if crop.ndim == 3:
+            crop = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+        return cv2.resize(crop, (target_size, target_size), interpolation=cv2.INTER_AREA)
+
+    def detect_and_crop(
+        self, image: np.ndarray, margin: float = 0.08, target_size: int = IMAGE_SIZE
+    ) -> List[Tuple[FaceBox, np.ndarray]]:
+        boxes = self.detect_faces(image)
+        return [
+            (box, self.crop_face(image, box, margin=margin, target_size=target_size))
+            for box in boxes
+        ]
