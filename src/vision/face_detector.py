@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 
 from src.config import IMAGE_SIZE
+from src.data.labels import EMOTION_BGR_COLORS
 
 FaceBox = Tuple[int, int, int, int]
 
@@ -76,3 +77,39 @@ class FaceDetector:
             (box, self.crop_face(image, box, margin=margin, target_size=target_size))
             for box in boxes
         ]
+
+
+def draw_face_box(
+    frame: np.ndarray,
+    box: FaceBox,
+    emotion: str,
+    confidence: float,
+    color: Optional[Tuple[int, int, int]] = None,
+) -> np.ndarray:
+    x, y, w, h = box
+    box_color = color if color is not None else EMOTION_BGR_COLORS.get(emotion, (0, 200, 120))
+    cv2.rectangle(frame, (x, y), (x + w, y + h), box_color, 2)
+
+    caption = f"{emotion} {confidence * 100:.1f}%"
+    (text_w, text_h), baseline = cv2.getTextSize(
+        caption, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2
+    )
+    label_y = max(y - 8, text_h + 10)
+    cv2.rectangle(
+        frame,
+        (x, label_y - text_h - baseline - 4),
+        (x + text_w + 10, label_y + 2),
+        box_color,
+        cv2.FILLED,
+    )
+    cv2.putText(
+        frame,
+        caption,
+        (x + 5, label_y - 4),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.6,
+        (255, 255, 255),
+        2,
+        cv2.LINE_AA,
+    )
+    return frame
