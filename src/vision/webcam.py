@@ -1,8 +1,25 @@
-from typing import Optional
+from collections import deque
+from typing import Deque, Optional
 import cv2
 import numpy as np
 
 from src.vision.face_detector import FaceDetector
+
+
+class ProbabilitySmoother:
+
+    def __init__(self, window_size: int = 5) -> None:
+        if window_size < 1:
+            raise ValueError("window_size must be at least 1")
+        self.window: Deque[np.ndarray] = deque(maxlen=window_size)
+
+    def push(self, probabilities: np.ndarray) -> np.ndarray:
+        self.window.append(np.asarray(probabilities, dtype=np.float32))
+        stacked = np.stack(list(self.window), axis=0)
+        return stacked.mean(axis=0)
+
+    def reset(self) -> None:
+        self.window.clear()
 
 
 def open_camera(camera_index: int = 0) -> cv2.VideoCapture:
