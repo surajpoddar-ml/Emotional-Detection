@@ -1,4 +1,6 @@
+import argparse
 from collections import deque
+import time
 from typing import Deque, Optional
 import cv2
 import numpy as np
@@ -40,6 +42,25 @@ def process_camera_frame(
     return output
 
 
+def compute_fps(prev_time: float, now_time: float) -> float:
+    delta = max(now_time - prev_time, 1e-6)
+    return 1.0 / delta
+
+
+def draw_fps_badge(frame: np.ndarray, fps: float) -> np.ndarray:
+    cv2.putText(
+        frame,
+        f"FPS: {fps:.1f}  (Press Q or ESC to quit)",
+        (12, 28),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.65,
+        (245, 245, 245),
+        2,
+        cv2.LINE_AA,
+    )
+    return frame
+
+
 def run_webcam_preview(
     camera_index: int = 0,
     window_name: str = "Facial Emotion Detection",
@@ -47,14 +68,24 @@ def run_webcam_preview(
 ) -> None:
     detector = FaceDetector()
     cap = open_camera(camera_index)
+    prev_time = time.perf_counter()
     try:
         while True:
             ok, frame = cap.read()
             if not ok:
                 break
+            now_time = time.perf_counter()
+            fps = compute_fps(prev_time, now_time)
+            prev_time = now_time
+
             annotated = process_camera_frame(frame, detector, mirror=mirror)
+            draw_fps_badge(annotated, fps)
             cv2.imshow(window_name, annotated)
-            if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
+
+            key = cv2.waitKey(1) & 0xFF
+            if key in (ord("q"), ord("Q"), 27):
+                break
+            if cv2.getWindowProperty(window_name, cv2.WND_PROP_VISIBLE) < 1:
                 break
     finally:
         cap.release()
@@ -62,4 +93,8 @@ def run_webcam_preview(
 
 
 if __name__ == "__main__":
-    run_webcam_preview()
+    parser = argparse.ArgumentParser(description="Live webcam emotion preview.")
+    parser.add_argument("--camera", type=int, default=0, help="Webcam device index")
+    parser.add_argument("--no-mirror", action="store_true", help="Disable horizontal flip")
+    args = parser.parse_args()
+    run_webcam_preview(camera_index=args.camera, mirror=not args.no_mirror)
