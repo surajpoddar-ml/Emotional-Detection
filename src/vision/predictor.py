@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 import numpy as np
 import torch
 
@@ -8,7 +8,7 @@ from src.config import DEFAULT_MODEL_PATH
 from src.data.labels import EMOTION_NAMES
 from src.data.preprocess import prepare_face_array
 from src.model.checkpoint import load_checkpoint
-from src.vision.face_detector import FaceBox
+from src.vision.face_detector import FaceBox, FaceDetector, draw_face_box
 
 
 @dataclass
@@ -60,3 +60,22 @@ class EmotionPredictor:
             confidence=round(float(probs[best_idx]), 4),
             probabilities=prob_map,
         )
+
+    def predict_image(
+        self,
+        image: np.ndarray,
+        detector: Optional[FaceDetector] = None,
+        draw_boxes: bool = True,
+    ) -> Tuple[np.ndarray, List[FacePrediction]]:
+        face_detector = detector if detector is not None else FaceDetector()
+        annotated = image.copy()
+        detections = face_detector.detect_and_crop(annotated)
+        predictions: List[FacePrediction] = []
+
+        for box, crop in detections:
+            result = self.predict_face_details(crop, box=box)
+            predictions.append(result)
+            if draw_boxes:
+                draw_face_box(annotated, box, result.emotion, result.confidence)
+
+        return annotated, predictions
