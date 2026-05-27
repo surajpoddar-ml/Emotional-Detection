@@ -9,6 +9,7 @@ from src.config import DEFAULT_MODEL_PATH
 from src.data.labels import EMOTION_HEX_COLORS, EMOTION_NAMES
 from src.vision.face_detector import FaceDetector
 from src.vision.predictor import EmotionPredictor, FacePrediction
+from src.vision.webcam import ProbabilitySmoother, open_camera, process_camera_frame
 
 st.set_page_config(
     page_title="Emotion Detection Using AI & ML",
@@ -126,6 +127,60 @@ def render_upload_tab(
                 render_prediction_card(idx, result)
 
 
+def render_webcam_tab(
+    predictor: EmotionPredictor, detector: FaceDetector, camera_index: int
+) -> None:
+    mode = st.radio(
+        "Webcam mode",
+        ["Real-Time OpenCV Stream", "Browser Camera Snapshot"],
+        horizontal=True,
+    )
+
+    if mode == "Browser Camera Snapshot":
+        snapshot = st.camera_input("Take a snapshot from your webcam")
+        if snapshot is not None:
+            rgb_img = np.array(Image.open(snapshot).convert("RGB"))
+            bgr_img = cv2.cvtColor(rgb_img, cv2.COLOR_RGB2BGR)
+            annotated_bgr, predictions = predictor.predict_image(bgr_img, detector=detector)
+            col_img, col_res = st.columns([1.2, 1.0])
+            col_img.image(cv2.cvtColor(annotated_bgr, cv2.COLOR_BGR2RGB), width="stretch")
+            with col_res:
+                if not predictions:
+                    st.warning("No face detected in the captured snapshot.")
+                else:
+                    for idx, result in enumerate(predictions):
+                        render_prediction_card(idx, result)
+        return
+
+    run_live = st.checkbox("Start Live Webcam Stream", value=False)
+    frame_placeholder = st.empty()
+    if not run_live:
+        st.info("Enable 'Start Live Webcam Stream' to run real-time emotion detection.")
+        return
+
+    smoother = ProbabilitySmoother(window_size=5)
+    try:
+        cap = open_camera(camera_index)
+    except RuntimeError as exc:
+        st.error(f"{exc}. Switch to 'Browser Camera Snapshot' or check webcam permissions.")
+        return
+
+    try:
+        while run_live:
+            ok, frame = cap.read()
+            if not ok:
+                st.warning("Stopped receiving frames from the webcam.")
+                break
+            annotated = process_camera_frame(
+                frame, detector, predictor=predictor, smoother=smoother, mirror=True
+            )
+            frame_placeholder.image(
+                cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB), width="stretch"
+            )
+    finally:
+        cap.release()
+
+
 def main() -> None:
     st.title("Emotion Detection Using AI & Machine Learning")
     st.caption(
@@ -142,7 +197,9 @@ def main() -> None:
     with tab_upload:
         render_upload_tab(predictor, detector, fallback_full=settings["fallback_full"])
     with tab_webcam:
-        st.info("Live webcam detection module ready.")
+        render_webcam_tab(
+            predictor, detector, camera_index=settings["camera_index"]
+        )
     with tab_metrics:
         st.info("Training and evaluation charts ready.")
 
