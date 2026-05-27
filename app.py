@@ -1,11 +1,13 @@
+import json
 from typing import Dict
 import cv2
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from PIL import Image
 import streamlit as st
 
-from src.config import DEFAULT_MODEL_PATH
+from src.config import DEFAULT_MODEL_PATH, EVAL_METRICS_PATH, REPORTS_DIR
 from src.data.labels import EMOTION_HEX_COLORS, EMOTION_NAMES
 from src.vision.face_detector import FaceDetector
 from src.vision.predictor import EmotionPredictor, FacePrediction
@@ -181,6 +183,36 @@ def render_webcam_tab(
         cap.release()
 
 
+def render_metrics_tab() -> None:
+    if EVAL_METRICS_PATH.exists():
+        metrics = json.loads(EVAL_METRICS_PATH.read_text(encoding="utf-8"))
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Test Accuracy", f"{metrics['test_accuracy'] * 100:.2f}%")
+        c2.metric("Best Val Accuracy", f"{metrics['best_val_accuracy'] * 100:.2f}%")
+        c3.metric("Macro F1", f"{metrics['macro_f1']:.3f}")
+        c4.metric("Test Samples", f"{metrics['test_samples']:,}")
+
+        st.subheader("Per-Class Test Performance")
+        class_df = pd.DataFrame.from_dict(metrics["per_class"], orient="index")
+        class_df.index.name = "Emotion"
+        st.dataframe(class_df, width="stretch")
+    else:
+        st.info("Run `python -m src.training.evaluate` to generate test metrics.")
+
+    chart_pairs = [
+        ("Training & Validation Curves", REPORTS_DIR / "training_curves.png"),
+        ("Test Confusion Matrix", REPORTS_DIR / "confusion_matrix.png"),
+        ("FER-2013 Class Distribution", REPORTS_DIR / "class_distribution.png"),
+        ("Sample FER-2013 Faces", REPORTS_DIR / "sample_faces.png"),
+    ]
+    col_left, col_right = st.columns(2)
+    for idx, (title, path) in enumerate(chart_pairs):
+        if path.exists():
+            target_col = col_left if idx % 2 == 0 else col_right
+            target_col.subheader(title)
+            target_col.image(str(path), width="stretch")
+
+
 def main() -> None:
     st.title("Emotion Detection Using AI & Machine Learning")
     st.caption(
@@ -201,7 +233,7 @@ def main() -> None:
             predictor, detector, camera_index=settings["camera_index"]
         )
     with tab_metrics:
-        st.info("Training and evaluation charts ready.")
+        render_metrics_tab()
 
 
 if __name__ == "__main__":
