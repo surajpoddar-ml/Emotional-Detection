@@ -9,7 +9,7 @@ import streamlit as st
 
 from src.config import DEFAULT_MODEL_PATH, EVAL_METRICS_PATH, REPORTS_DIR
 from src.data.labels import EMOTION_HEX_COLORS, EMOTION_NAMES
-from src.vision.face_detector import FaceDetector
+from src.vision.face_detector import FaceDetector, draw_face_box
 from src.vision.predictor import EmotionPredictor, FacePrediction
 from src.vision.webcam import ProbabilitySmoother, open_camera, process_camera_frame
 
@@ -113,8 +113,16 @@ def render_upload_tab(
     if not predictions and fallback_full:
         h, w = bgr_img.shape[:2]
         fallback_result = predictor.predict_face_details(bgr_img, box=(0, 0, w, h))
+        draw_face_box(
+            annotated_bgr,
+            (0, 0, w, h),
+            fallback_result.emotion,
+            fallback_result.confidence,
+        )
         predictions = [fallback_result]
         st.warning("No frontal face box detected; running prediction on full image.")
+    elif predictions:
+        st.success(f"Detected {len(predictions)} face(s) in uploaded image.")
 
     left_col, right_col = st.columns([1.2, 1.0])
     with left_col:
